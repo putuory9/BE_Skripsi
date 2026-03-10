@@ -1,0 +1,205 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id                      Int        @id @default(autoincrement()) @db.UnsignedInt
+  username                String     @unique @db.VarChar(100)
+  password                String     @db.VarChar(255)
+  status                  String     @db.VarChar(20)
+  id_admin                Int?       @unique @db.UnsignedInt
+  id_pemborong            Int?       @unique @db.UnsignedInt
+  id_pelanggan            Int?       @unique @db.UnsignedInt
+  created_at              DateTime   @default(now())
+  updated_at              DateTime   @updatedAt
+  resetOtp                String?
+  resetOtpExpiredAt       DateTime?
+  email                   String?    @unique @db.VarChar(150)
+  gambar                  String?    @db.VarChar(255)
+  pesananSebagaiPelanggan Pesanan[]  @relation("PesananPelanggan")
+  pesananSebagaiPemborong Pesanan[]  @relation("PesananPemborong")
+  admin                   Admin?     @relation(fields: [id_admin], references: [id])
+  pelanggan               Pelanggan? @relation(fields: [id_pelanggan], references: [id])
+  pemborong               Pemborong? @relation(fields: [id_pemborong], references: [id])
+
+  @@map("user")
+}
+
+model Admin {
+  id         Int      @id @default(autoincrement()) @db.UnsignedInt
+  nama       String   @db.VarChar(200)
+  email      String   @unique @db.VarChar(200)
+  no_hp      String?  @unique @db.VarChar(30)
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
+  expo_token String?  @db.VarChar(255)
+  user       User?
+
+  @@map("admin")
+}
+
+model Pemborong {
+  id         Int       @id @default(autoincrement()) @db.UnsignedInt
+  nama       String    @db.VarChar(200)
+  email      String    @unique @db.VarChar(200)
+  no_hp      String?   @unique @db.VarChar(30)
+  nama_usaha String?   @db.VarChar(150)
+  alamat     String?   @db.VarChar(200)
+  gambar     String?   @db.VarChar(200)
+  created_at DateTime  @default(now())
+  updated_at DateTime  @updatedAt
+  expo_token String?   @db.VarChar(255)
+  pesanan    Pesanan[]
+  user       User?
+
+  @@map("pemborong")
+}
+
+model Pelanggan {
+  id         Int       @id @default(autoincrement()) @db.UnsignedInt
+  nama       String    @db.VarChar(200)
+  email      String    @unique @db.VarChar(200)
+  no_hp      String?   @unique @db.VarChar(30)
+  alamat     String?   @db.VarChar(200)
+  created_at DateTime  @default(now())
+  updated_at DateTime  @updatedAt
+  expo_token String?   @db.VarChar(255)
+  pesanan    Pesanan[]
+  user       User?
+
+  @@map("pelanggan")
+}
+
+model Notifikasi {
+  id        Int      @id @default(autoincrement())
+  userId    Int
+  message   String   @db.Text
+  isRead    Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([userId])
+  @@map("notifikasi")
+}
+
+model ExpoPushToken {
+  id         Int      @id @default(autoincrement()) @db.UnsignedInt
+  user_id    Int      @db.UnsignedInt
+  token      String   @db.VarChar(255)
+  device_id  String?  @db.VarChar(120)
+  platform   String?  @db.VarChar(20)
+  updated_at DateTime @updatedAt
+  created_at DateTime @default(now())
+
+  @@unique([user_id, token])
+  @@index([user_id])
+  @@map("expo_push_token")
+}
+
+model Layanan {
+  id          Int              @id @default(autoincrement()) @db.UnsignedInt
+  nama        String           @db.VarChar(150)
+  gambar      String?          @db.VarChar(200)
+  kategori    KategoriLayanan?
+  satuan      String           @default("m2") @db.VarChar(50)
+  harga_dasar Decimal          @default(0.00) @db.Decimal(12, 2)
+  aktif       Boolean          @default(false)
+  created_at  DateTime         @default(now())
+  updated_at  DateTime         @updatedAt
+  pesanan     Pesanan[]
+
+  @@map("layanan")
+}
+
+model Pesanan {
+  id               Int           @id @default(autoincrement()) @db.UnsignedInt
+  id_pelanggan     Int           @db.UnsignedInt
+  id_pemborong     Int           @db.UnsignedInt
+  id_layanan       Int           @db.UnsignedInt
+  status           StatusPesanan @default(MENUNGGU)
+  alamat           String        @db.Text
+  catatan          String?       @db.Text
+  total            Decimal       @default(0.00) @db.Decimal(12, 2)
+  created_at       DateTime      @default(now())
+  updated_at       DateTime      @updatedAt
+  pelangganId      Int?          @db.UnsignedInt
+  pemborongId      Int?          @db.UnsignedInt
+  bukti_selesai    String?       @db.Text
+  bukti_selesai_at DateTime?
+  pembayaran       Pembayaran[]
+  layanan          Layanan       @relation(fields: [id_layanan], references: [id])
+  pelanggan        User          @relation("PesananPelanggan", fields: [id_pelanggan], references: [id])
+  pemborong        User          @relation("PesananPemborong", fields: [id_pemborong], references: [id])
+  Pelanggan        Pelanggan?    @relation(fields: [pelangganId], references: [id])
+  Pemborong        Pemborong?    @relation(fields: [pemborongId], references: [id])
+
+  @@index([id_pelanggan])
+  @@index([id_pemborong])
+  @@index([id_layanan])
+  @@index([pelangganId], map: "pesanan_pelangganId_fkey")
+  @@index([pemborongId], map: "pesanan_pemborongId_fkey")
+  @@map("pesanan")
+}
+
+model Pembayaran {
+  id           Int              @id @default(autoincrement()) @db.UnsignedInt
+  id_pesanan   Int              @db.UnsignedInt
+  metode       String?          @db.VarChar(100)
+  jumlah       Decimal          @db.Decimal(12, 2)
+  status       StatusPembayaran @default(PENDING)
+  id_transaksi String?          @db.VarChar(100)
+  created_at   DateTime         @default(now())
+  updated_at   DateTime         @updatedAt
+  currency     String           @default("IDR")
+  froudStatus  String?
+  orderId      String           @unique
+  paymentType  String?
+  redirectUrl  String?
+  snapToken    String?
+  pesanan      Pesanan          @relation(fields: [id_pesanan], references: [id])
+
+  @@index([id_pesanan])
+  @@map("pembayaran")
+}
+
+model Galery {
+  id         Int      @id @default(autoincrement()) @db.UnsignedInt
+  gambar     String?  @db.VarChar(200)
+  deskripsi  String   @db.VarChar(200)
+  created_at DateTime @default(now())
+  updated_at DateTime @updatedAt
+
+  @@map("galery")
+}
+
+enum KategoriLayanan {
+  Candi
+  Pelinggih
+  Gapura
+  Tempelan_Rumah
+  Tempelan_Villa
+}
+
+enum StatusPesanan {
+  MENUNGGU
+  MENUNGGU_BAYAR
+  SUDAH_BAYAR
+  DIJADWALKAN
+  PROSES
+  SELESAI
+  BATAL
+}
+
+enum StatusPembayaran {
+  PENDING
+  PAID
+  CHALLENGE
+  FAILED
+  EXPIRED
+  CANCELED
+  REFUND
+}
